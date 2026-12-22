@@ -39,7 +39,7 @@ nav button{border:0;border-radius:0;background:none;color:var(--soft);min-height
  <div id="best"></div><p class="soft" id="bn"></p>
  <label class="sw" for="voc"><span>Leggi i tempi a voce</span><input type="checkbox" id="voc"></label>
  <button id="demo">Guarda una prova simulata</button>
- <p class="soft">Usala solo in pista o su strada chiusa. Fissa bene il telefono, premi il pulsante da fermo e poi non toccarlo più: parte, riconosce la prova e la salva da sola.</p></div></section>
+ <p class="soft">Usala solo in pista o su strada chiusa. Fissa bene il telefono, premi il pulsante da fermo e poi non toccarlo più: parte, riconosce la prova e la salva da sola.</p><p class="soft">Versione 3, ritardo GPS corretto</p></div></section>
 <style>
 #list{display:grid}.run{display:grid;grid-template-columns:1fr auto;gap:0 12px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:12px 0;width:100%}
 .run span{font:15px Barlow,sans-serif;color:var(--soft)}.run b{font-size:26px;color:var(--gl)}.run .t{font-size:20px}
@@ -60,7 +60,7 @@ textarea{width:100%;min-height:90px;background:var(--card);color:var(--ink);bord
 #res table{width:100%;border-collapse:collapse}#res td{padding:8px 0;border-bottom:1px solid var(--line)}#res td+td{white-space:nowrap;text-align:right;font:600 22px "Barlow Condensed",sans-serif}#res td+td+td{color:var(--soft);font-size:18px;width:76px}
 </style>
 <section id="live" hidden><div><div id="lm" role="status"></div><p id="ls" class="soft"></p></div><div><b id="lv">0</b><span class="soft">km/h dal GPS</span></div><div><div id="gb"><i id="gi"></i></div><p id="lt" class="soft" style="margin:8px 0 14px"></p><button id="lx">Fine</button></div></section>
-<section id="res" hidden><div><div class="sw"><h2 id="rt"></h2><button id="rx">Chiudi</button></div><div><b id="rb"></b><p id="rs" class="soft"></p></div><canvas id="ch" role="img" aria-label="Velocità nel tempo"></canvas><table id="rl"></table><p id="rn" class="soft"></p><button id="rd">Elimina questa prova</button></div></section>
+<section id="res" hidden><div><div class="sw"><h2 id="rt"></h2><button id="rx">Chiudi</button></div><div><b id="rb"></b><p id="rs" class="soft"></p></div><canvas id="ch" role="img" aria-label="Velocità nel tempo"></canvas><table id="rl"></table><p id="rn" class="soft"></p><button id="rw">Copia i dati grezzi per Claude</button><p class="soft" id="rwN"></p><button id="rd">Elimina questa prova</button></div></section>
 <script>
 {
 // ---------- Fisica: tutto in unità SI ----------
@@ -146,7 +146,7 @@ function smooth(a,w){const h=w>>1,c=[0];for(const x of a)c.push(c[c.length-1]+x)
 // direzione in cui l'auto accelera di più: non serve sapere com'è montato il telefono
 function axis(o){const s=o.map(a=>smooth(a,15)),m=s.map(a=>a.reduce((x,y)=>x+y,0)/a.length),C=[0,1,2].map(i=>[0,1,2].map(j=>s[i].reduce((q,x,k)=>q+(x-m[i])*(s[j][k]-m[j]),0)));let p=[1,.7,.4];for(let n=0;n<60;n++){p=C.map(r=>r[0]*p[0]+r[1]*p[1]+r[2]*p[2]);const l=Math.hypot(...p)||1;p=p.map(x=>x/l)}return{p,m}}
 function fuse(gps,imu,t0,t1){
- const g=gps.filter(q=>q.t>=t0&&q.t<=t1),I=imu.filter(q=>q.t>=t0-1.2&&q.t<=t1+1.2);
+ const g=gps.filter(q=>q.t>=t0&&q.t<=t1),I=imu.filter(q=>q.t>=t0-2.8&&q.t<=t1+1);
  if(g.length<4)return null;
  if(I.length>(t1-t0)*20&&I[0].t<=t0-.9&&I[I.length-1].t>=t1+.9||I.length>(t1-t0)*20){
   const a0=I[0].t,o=resample(I,a0,I[I.length-1].t),{p,m}=axis(o),al=o[0].map((_,i)=>(o[0][i]-m[0])*p[0]+(o[1][i]-m[1])*p[1]+(o[2][i]-m[2])*p[2]);
@@ -157,7 +157,7 @@ function fuse(gps,imu,t0,t1){
    for(const q of g){const r=row(q),w=q.v<.3?3:1;for(let i=0;i<n;i++){B[i]+=w*r[i]*q.v;for(let j=0;j<n;j++)A[i][j]+=w*r[i]*r[j]}}
    const pr=30;A[1][1]+=pr*T*T/4;B[1]+=pr*T*T/4*sg;if(quad)A[3][3]+=.05;
    const x=solve(A,B);if(!x)return null;let e=0;for(const q of g){const r=row(q);e+=(r.reduce((s,z,i)=>s+z*x[i],0)-q.v)**2}return{x,d,e:e/g.length+pr*T*T/4*(x[1]-sg)**2/g.length*.05}};
-  for(const sg of[1,-1])for(let d=-1;d<=1.001;d+=.05){const f=fit(d,sg);if(f&&(!best||f.e<best.e))best={...f,sg}}
+  for(const sg of[1,-1])for(let d=-.5;d<=2.501;d+=.05){const f=fit(d,sg);if(f&&(!best||f.e<best.e))best={...f,sg}}
   if(best){const c=best.d;for(let d=c-.05;d<=c+.05;d+=.01){const f=fit(d,best.sg);if(f&&f.e<best.e)best={...f,sg:best.sg}}
    const rms=Math.sqrt(g.reduce((s,q)=>{const u=(q.t-best.d-t0)/T;return s+(best.x[0]+best.x[1]*at(q.t-best.d)+best.x[2]*u+(quad?best.x[3]*u*u:0)-q.v)**2},0)/g.length);
    if(rms<.9){const N=Math.floor(T*HZ),t=[],v=[];for(let i=0;i<=N;i++){const u=i/N;t.push(t0+i/HZ);v.push(Math.max(0,best.x[0]+best.x[1]*at(t0+i/HZ)+best.x[2]*u+(quad?best.x[3]*u*u:0)))}
@@ -177,18 +177,19 @@ const GATES=[['0-50',0,50],['0-100',0,100],['0-200',0,200],['60-100',60,100],['8
 function analyse(gps,imu){
  const g=gps.filter(q=>q.v!=null&&q.v>=0&&(q.acc==null||q.acc<25)),out=[];if(g.length<5)return out;
  for(const s of segments(g)){
-  let a=s.i;while(a>0&&g[a-1].v<.6&&g[s.i].t-g[a-1].t<4)a--;
-  const still=s.up&&g[s.i].v<.6,t0=Math.max(g[0].t,g[a].t-(still?0:1.2)),t1=Math.min(g[g.length-1].t,g[s.k].t+1.5),f=fuse(g,imu,t0,t1);if(!f)continue;
+  let a=s.i;while(a>0&&g[a-1].v<.6&&g[s.i].t-g[a-1].t<6)a--;
+  const still=s.up&&g[s.i].v<.6,t0=Math.max(g[0].t,g[a].t-(still?0:2.7)),t1=Math.min(g[g.length-1].t,g[s.k].t+1.5),f=fuse(g,imu,t0,t1);if(!f)continue;
   const n=f.t.length,m={},K=1/3.6;let z=0;
   if(s.up){
    if(still){ // istante di partenza
-    if(f.src[0]==='G'){const h=Math.round(.2*HZ);z=f.a.findIndex((x,i)=>x>.7&&f.a.slice(i,i+h).every(y=>y>.5));while(z>0&&f.a[z-1]>.25)z--}
+    if(f.src[0]==='G'){const h=Math.round(.2*HZ);z=f.a.findIndex((x,i)=>x>.7&&f.a.slice(i,i+h).every(y=>y>.5)&&f.v[Math.min(n-1,i+HZ)]-f.v[i]>.7);while(z>0&&f.a[z-1]>.25)z--}
     else{const q=g.findIndex((x,i)=>i>=s.i&&x.v>.6),p=g[q],r=g[Math.min(q+1,g.length-1)],ac=Math.max(.5,(r.v-p.v)/(r.t-p.t||1));z=f.t.findIndex(x=>x>=Math.max(g[q-1]?g[q-1].t:0,p.t-p.v/ac))}
     if(z<0)z=0}
    const sg=Math.max(.16,f.rms),cross=(v,from=z)=>{for(let i=Math.max(1,from);i<n;i++)if(f.v[i]>=v&&f.v[i-1]<v)return i-1+(v-f.v[i-1])/(f.v[i]-f.v[i-1]);return null},acc=i=>{const q=Math.max(4,Math.min(n-5,Math.round(i)));return Math.max(.3,(f.v[q+4]-f.v[q-4])*HZ/8)};
+   const sa=smooth(f.a,25),hole=(x,y)=>{let k=0;for(let i=Math.round(x);i<y;i++){k=sa[i]<.25?k+1:0;if(k>HZ)return true}return false};
    const base=f.src[0]==='G'?.06:.2,d=[0];for(let i=1;i<n;i++)d.push(d[i-1]+(i>z||!still?(f.v[i]+f.v[i-1])/2/HZ:0));
-   for(const[k,A,B]of GATES){if(!A&&!still)continue;const x=A?cross(A*K):z,y=cross(B*K);if(x==null||y==null||y<=x)continue;m[k]={t:(y-x)/HZ,e:Math.hypot(base,.95*sg/acc(y),A?.95*sg/acc(x):.04)}}
-   if(still){for(const[k,D]of DIST){const i=d.findIndex(x=>x>=D);if(i>0)m[k]={t:(i-z)/HZ,e:Math.hypot(base,.06+.004*D/f.v[i]),v:f.v[i]*3.6}}
+   for(const[k,A,B]of GATES){if(!A&&!still)continue;const x=A?cross(A*K):z,y=cross(B*K);if(x==null||y==null||y<=x)continue;m[k]={t:(y-x)/HZ,e:Math.hypot(base,.95*sg/acc(y),A?.95*sg/acc(x):.04)};if(hole(x,y))m[k].c=1}
+   if(still){for(const[k,D]of DIST){const i=d.findIndex(x=>x>=D);if(i>0)m[k]={t:(i-z)/HZ,e:Math.hypot(base,.06+.004*D/f.v[i]),v:f.v[i]*3.6,...(hole(z,i)?{c:1}:{})}}
     if(m['0-100']){const i=d.findIndex(x=>x>=.3048);if(i>0)m['0-100'].r=(cross(100*K)-i)/HZ}}
    const pk=Math.max(...f.v),ga=smooth(f.a,25);
    const q0=g[s.i],q1=g[s.k],D=d[n-1]-d[0],sl=q0.alt!=null&&q1.alt!=null&&D>80?(q1.alt-q0.alt)/D*100:null;
@@ -197,7 +198,7 @@ function analyse(gps,imu){
  return out.filter(r=>Object.keys(r.m).length)}
 function pack(f,z){const st=Math.max(1,Math.ceil(f.t.length/160)),b=f.t[z];return{src:f.src,rms:f.rms,lag:f.lag,line:f.t.map((t,i)=>[+(t-b).toFixed(2),+(f.v[i]*3.6).toFixed(1)]).filter((_,i)=>i%st===0),pts:f.g.map(q=>[+(q.t-b).toFixed(2),+(q.v*3.6).toFixed(1)])}}
 // prova finta: GPS a 1 Hz rumoroso e in ritardo, telefono storto, vibrazioni
-function fake(c,w,rnd=Math.random,roll=false){const N=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.283*rnd()),s=new Sim(c,w);s.boost=1;const gps=[],imu=[],lag=.1+rnd()*.5,off=rnd(),wait=5;let ax=[N(),N(),N()],l=Math.hypot(...ax);ax=ax.map(x=>x/l);let u=[N(),N(),N()],k=u[0]*ax[0]+u[1]*ax[1]+u[2]*ax[2];u=u.map((x,i)=>x-k*ax[i]);l=Math.hypot(...u);u=u.map(x=>x/l*9.81);
+function fake(c,w,rnd=Math.random,roll=false){const N=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.283*rnd()),s=new Sim(c,w);s.boost=1;const gps=[],imu=[],lag=.1+rnd()*(fake.L||.5),off=rnd(),wait=5;let ax=[N(),N(),N()],l=Math.hypot(...ax);ax=ax.map(x=>x/l);let u=[N(),N(),N()],k=u[0]*ax[0]+u[1]*ax[1]+u[2]*ax[2];u=u.map((x,i)=>x-k*ax[i]);l=Math.hypot(...u);u=u.map(x=>x/l*9.81);
  const V=[];let br=false;for(let i=0;i<120*70;i++){const t=i/120;let a=0;if(t>=wait&&!(br&&s.v<=0)){const v0=s.v;s.step(1/120,br?0:1,br?.75:0);if(s.v>210/3.6)br=true;a=(s.v-v0)*120}V.push(s.v);
   if(i%2===0){const p=a*.012;imu.push({t,x:ax[0]*a+u[0]+ax[0]*p*9.81*.6+N()*.6+.05,y:ax[1]*a+u[1]+ax[1]*p*9.81*.6+N()*.6-.04,z:ax[2]*a+u[2]+ax[2]*p*9.81*.6+N()*.6+.03})}}
  for(let t=off;t<69;t+=1){const v=V[Math.round(t*120)];gps.push({t:t+lag,v:Math.max(0,v+(v>.1?N()*.12:0)),acc:4,alt:240+N()*.4})}
@@ -212,24 +213,26 @@ const hot=window.claude&&window.claude.hot;if(hot&&hot.data&&hot.data.runs)S={vo
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}};
 // ---------- record ----------
 const MAIN=['0-100','100-200','80-120','¼ di miglio'];
-const best=k=>S.runs.filter(r=>r.m[k]).sort((a,b)=>a.m[k].t-b.m[k].t)[0];
+const best=k=>S.runs.filter(r=>r.m[k]&&!r.m[k].c).sort((a,b)=>a.m[k].t-b.m[k].t)[0];
 function home(){$('best').innerHTML=MAIN.map(k=>{const b=best(k);return`<div><span class="soft">${k}</span><b class="n ${b?'ok':''}">${b?nf(b.m[k].t,2):'–'}</b><span class="soft">${b?'±'+nf(b.m[k].e,2)+', '+new Date(b.at).toLocaleDateString('it-IT',{day:'numeric',month:'short'}):'da misurare'}</span></div>`}).join('');
  $('bn').textContent=S.runs.length?'I tuoi record, in secondi.':'I tuoi record compaiono qui dopo la prima prova.';$('voc').checked=S.voice}
 $('voc').onchange=e=>{S.voice=e.target.checked;save()};
 const head=r=>r.k==='dn'?'100-0':['100-200','0-100','80-120','60-100','0-50','100-150'].find(k=>r.m[k])||Object.keys(r.m)[0];
 const when=t=>new Date(t).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),val=(r,k)=>r.m[k].d!=null?nf(r.m[k].d,1)+' m':nf(r.m[k].t,2)+' s';
-function list(){$('list').innerHTML=S.runs.map((r,i)=>[r,i]).sort((a,b)=>b[0].at-a[0].at).map(([r,i])=>{const k=head(r);return`<button class="run" data-i="${i}"><span class="n t" style="color:var(--ink)">${k}</span><b>${val(r,k)}</b><span>${when(r.at)}</span><span>${r.k==='dn'?'frenata':'punta '+nf(r.top)+' km/h'}</span></button>`}).join('')||'<p class="soft">Ancora nessuna prova. La prima che fai compare qui.</p>'}
+function list(){$('list').innerHTML=S.runs.map((r,i)=>[r,i]).sort((a,b)=>b[0].at-a[0].at).map(([r,i])=>{const k=head(r);return`<button class="run" data-i="${i}"><span class="n t" style="color:var(--ink)">${k}</span><b>${val(r,k)}</b><span>${when(r.at)}${r.m[k].c?', gas non continuo':''}</span><span>${r.k==='dn'?'frenata':'punta '+nf(r.top)+' km/h'}</span></button>`}).join('')||'<p class="soft">Ancora nessuna prova. La prima che fai compare qui.</p>'}
 $('list').onclick=e=>{const b=e.target.closest('button');if(b)show(S.runs[+b.dataset.i])};
 const page=n=>{[0,1].forEach(i=>{$('p'+i).hidden=i!==n;const b=document.querySelector(`nav [data-p="${i}"]`);i===n?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});[home,list][n]();document.querySelector('main').scrollTop=0};
 document.querySelector('nav').onclick=e=>{if(e.target.dataset.p)page(+e.target.dataset.p)};
 // ---------- dettaglio prova ----------
-let cur=null;
+let cur=null,raw=null;try{raw=JSON.parse(localStorage.getItem('scatto-raw'))}catch(e){}
+if(!raw||!Array.isArray(raw.at))raw=null;
+$('rw').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(raw));$('rwN').textContent='Copiati. Incollali in chat.'}catch(e){$('rwN').textContent='Copia non riuscita: tocca di nuovo.'}};
 function show(r){cur=r;const k=head(r),q=r.m[k];$('rt').textContent=r.demo?'Prova simulata':when(r.at);$('rb').textContent=val(r,k);
- $('rs').textContent=(k==='100-0'?'Spazio di frenata da 100 km/h':k)+(q.d!=null?'':`, margine ±${nf(q.e,2)} s`);
- $('rl').innerHTML=Object.entries(r.m).filter(([n])=>n!==k).map(([n,x])=>`<tr><td>${n}${x.v?', uscita '+nf(x.v)+' km/h':''}</td><td>${nf(x.t,2)} s</td><td>±${nf(x.e,2)}</td></tr>`+(x.r?`<tr><td>0-100 senza i primi 30 cm</td><td>${nf(x.r,2)} s</td><td></td></tr>`:'')).join('')
+ $('rs').textContent=(k==='100-0'?'Spazio di frenata da 100 km/h':k)+(q.d!=null?'':`, margine ±${nf(q.e,2)} s`)+(q.c?'. Gas non continuo: non conta per i record':'');
+ $('rl').innerHTML=Object.entries(r.m).filter(([n])=>n!==k).map(([n,x])=>`<tr><td>${n}${x.v?', uscita '+nf(x.v)+' km/h':''}${x.c?', non continuo':''}</td><td>${nf(x.t,2)} s</td><td>±${nf(x.e,2)}</td></tr>`+(x.r?`<tr><td>0-100 senza i primi 30 cm</td><td>${nf(x.r,2)} s</td><td></td></tr>`:'')).join('')
   +(q.r?`<tr><td>0-100 senza i primi 30 cm</td><td>${nf(q.r,2)} s</td><td></td></tr>`:'')+[['Punta',nf(r.top)+' km/h'],[r.k==='dn'?'Decelerazione massima':'Accelerazione massima',nf(r.g,2)+' g'],r.sl!=null?['Pendenza indicativa',nf(r.sl,1)+'%']:0].filter(Boolean).map(([a,b])=>`<tr><td>${a}</td><td>${b}</td><td></td></tr>`).join('');
  $('rn').textContent=`${r.src}, ${r.pts.length} punti GPS.`+(r.src==='Solo GPS'?' Senza accelerometro il margine è più largo.':'')+(r.sl!=null&&Math.abs(r.sl)>1?' La strada non sembra in piano: prova non confrontabile.':'');
- $('rd').hidden=!!r.demo;$('rd').textContent='Elimina questa prova';$('res').hidden=false;$('res').scrollTop=0;draw()}
+ $('rd').hidden=!!r.demo;$('rw').hidden=!raw||r.demo||!raw.at.includes(r.at);$('rwN').textContent='';$('rd').textContent='Elimina questa prova';$('res').hidden=false;$('res').scrollTop=0;draw()}
 function draw(){const c=$('ch'),W=c.clientWidth,H=c.clientHeight,r=cur;if(!r||!W)return;const d=Math.min(3,devicePixelRatio||1);c.width=W*d;c.height=H*d;const x=c.getContext('2d');x.scale(d,d);const L=r.line,t0=L[0][0],t1=L[L.length-1][0],vm=Math.max(...L.map(p=>p[1]))*1.08,l=34,b=H-24,X=t=>l+(t-t0)/(t1-t0)*(W-l-8),Y=v=>b-v/vm*(b-8);
  x.font='14px Barlow,sans-serif';x.fillStyle='#aba5c0';x.strokeStyle='#322d45';x.textAlign='right';for(let v=0;v<vm;v+=50){x.beginPath();x.moveTo(l,Y(v));x.lineTo(W,Y(v));x.stroke();x.fillText(v,l-6,Y(v)+5)}
  x.textAlign='center';const st=t1-t0>16?5:t1-t0>7?2:1;for(let t=Math.ceil(t0/st)*st;t<=t1;t+=st)if(X(t)>l+8&&X(t)<W-22)x.fillText(t+' s',X(t),H-5);
@@ -267,6 +270,9 @@ setInterval(()=>{if(on){const m=Date.now()/1000-360;if(gps.length&&gps[0].t<m-30
 function end(){if(!on)return;on=false;stop();$('live').hidden=true;let R=[];try{R=analyse(gps,imu)}catch(e){}
  if(!R.length){sig('Nessuna prova riconosciuta: serve un aumento di almeno 25 km/h, a gas costante, oppure una frenata da 100 a 0.');return page(0)}
  const at=Date.now();R.forEach((r,i)=>{r.at=at+i;S.runs.push(r)});const ok=save();
+ // sensori dell'ultima registrazione, a 20 Hz e per 60 s al massimo: servono per tarare l'app
+ {const z=gps[gps.length-1].t,b=z-60,I=[];let n=0;for(const q of imu)if(q.t>=b&&q.t>=n){I.push([+(q.t-b).toFixed(2),+q.x.toFixed(2),+q.y.toFixed(2),+q.z.toFixed(2)]);n=q.t+.047}
+  raw={scattoRaw:1,at:R.map(r=>r.at),gps:gps.filter(q=>q.t>=b).map(q=>[+(q.t-b).toFixed(2),q.v==null?null:+(q.v*3.6).toFixed(2),Math.round(q.acc),q.alt==null?null:+q.alt.toFixed(1)]),imu:I};try{localStorage.setItem('scatto-raw',JSON.stringify(raw))}catch(e){}}
  const u=R.filter(r=>r.k==='up').sort((a,b)=>b.top-a.top)[0]||R[0],k=head(u);page(0);show(u);if(!ok)$('rn').textContent+=' Memoria piena o bloccata: copia le prove dalla scheda Prove.';
  say(k==='100-0'?`Frenata, ${nf(u.m[k].d,1)} metri`:`${k.replace('-',' ')}: ${nf(u.m[k].t,2)} secondi`)}
 $('lx').onclick=end;
